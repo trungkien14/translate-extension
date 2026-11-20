@@ -65,7 +65,7 @@ export default {
           method: 'POST',
           headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
           body: JSON.stringify(b),
-          timeoutMs: 20000
+          timeoutMs: 10000
         }
       );
     };
@@ -92,13 +92,17 @@ export default {
 
     const start = rotation++ % keys.length;
     let lastErr;
+    let slow = 0; // timeouts / 5xx seen so far
     for (let i = 0; i < keys.length; i++) {
       try {
         return await attempt(keys[(start + i) % keys.length]);
       } catch (e) {
         lastErr = e;
-        // Only quota and key problems move on to the next key; other errors would be the same with any key.
-        if (!(e instanceof ProviderError) || (e.code !== 'QUOTA' && e.code !== 'AUTH')) throw e;
+        // Quota, key problems and transient failures (timeout, 5xx) move on to the next key; other errors would be the same with any key.
+        const transient = e instanceof ProviderError && (e.code === 'TIMEOUT' || (e.code === 'UPSTREAM' && e.retryable));
+        const keyIssue = e instanceof ProviderError && (e.code === 'QUOTA' || e.code === 'AUTH');
+        if (!transient && !keyIssue) throw e;
+        if (transient && ++slow >= 3) throw e; // at most 3 slow attempts (3 x 10 s), so the user never waits for all keys
       }
     }
     throw lastErr;

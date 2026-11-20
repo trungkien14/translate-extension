@@ -6,7 +6,7 @@ compact modal — with the detected language, copy and pronunciation buttons, an
 
 > Status: the API-key security, "Remember on this device", parallel chunking and Gemini low-thinking changes of 2026-11-10
 > were checked by hand in Brave by the user. The provider list was then reduced to MyMemory + Gemini (that change was checked by the assistant with syntax and mock tests only).
-> The full scenario list in docs/TESTING.md has **not** been recorded as run. See DEVELOPMENT_STATUS.md.
+> The full scenario list in docs/TESTING.md has **not** been recorded as run. See PROGRESS.md.
 
 ## Install (unpacked)
 1. Open `brave://extensions` and enable **Developer mode**.
@@ -90,8 +90,7 @@ is stored locally and can be cleared in Settings.
 ## Limitations
 Does not work on brave:// / chrome:// pages, the Web Store, extension pages, the built-in PDF viewer, or file:// pages.
 Speaker buttons use browser text-to-speech (synthesized) and need a system voice for the language. Dictionary details are
-English-only. Other limits: TECHNICAL_DECISIONS.md.
+English-only. Other limits: CONTEXT.md.
 
 ## Project docs
-PROJECT_CONTEXT.md (start here) · DEVELOPMENT_STATUS.md · TASK_TRACKER.md · TECHNICAL_DECISIONS.md · CHANGELOG.md ·
-NEXT_SESSION_PROMPT.md · docs/DESIGN_SYSTEM.md · docs/TESTING.md
+CONTEXT.md (start here) · PROGRESS.md · LEARNING.md · CHANGELOG.md · docs/DESIGN_SYSTEM.md · docs/SECURITY.md · docs/TESTING.md

@@ -1,7 +1,7 @@
 # TESTING (manual, in Brave)
 
 There is no automated test runner (no build step, no dependencies). Verification is manual. Record results in
-TASK_TRACKER.md section 9 — mark `[x]` only after actually running the step.
+PROGRESS.md section 3 — mark `[x]` only after actually running the step.
 
 ## Load the extension
 1. Open `brave://extensions`, enable **Developer mode**.
