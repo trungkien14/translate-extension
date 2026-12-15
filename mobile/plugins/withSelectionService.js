@@ -14,6 +14,9 @@ const KOTLIN = (pkg) => `package ${pkg}
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -45,6 +48,16 @@ class SelectionService : AccessibilityService() {
   private var closeTarget: View? = null
   private val cancelTap = Runnable { endTapMode() }
 
+  /* Screen off -> hide the bubble (it would be drawn over the lock screen). Unlocked -> show it again if the user wants it. */
+  private val screenReceiver = object : BroadcastReceiver() {
+    override fun onReceive(c: Context?, i: Intent?) {
+      when (i?.action) {
+        Intent.ACTION_SCREEN_OFF -> { hideButton(); removeBubble() }
+        Intent.ACTION_USER_PRESENT -> if (wanted(this@SelectionService)) showBubble()
+      }
+    }
+  }
+
   private val wm get() = getSystemService(WINDOW_SERVICE) as WindowManager
 
   companion object {
@@ -55,7 +68,11 @@ class SelectionService : AccessibilityService() {
 
   override fun onServiceConnected() {
     instance = this
-    if (wanted(this)) showBubble() else mark(false)
+    val f = IntentFilter(Intent.ACTION_SCREEN_OFF)
+    f.addAction(Intent.ACTION_USER_PRESENT)
+    registerReceiver(screenReceiver, f)
+    val locked = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+    if (wanted(this) && !locked) showBubble() else mark(false)
   }
 
   /* Marker file = "bubble is on screen"; App.js reads it to position the switch. */
@@ -65,7 +82,10 @@ class SelectionService : AccessibilityService() {
   }
 
   fun showBubble() {
-    if (bubble != null) return
+    if (bubble != null) {
+      if (bubble?.isAttachedToWindow == true) { mark(true); return }
+      bubble = null // stale reference: the system already dropped the window
+    }
     val d = resources.displayMetrics.density
     val v = pill("文")
     v.alpha = 0.7f
@@ -82,7 +102,9 @@ class SelectionService : AccessibilityService() {
   fun removeBubble() {
     hideCloseTarget()
     endTapMode()
-    bubble?.let { wm.removeView(it) }
+    bubble?.let {
+      try { wm.removeView(it) } catch (e: IllegalArgumentException) { Log.w("BTSel", "bubble already gone") }
+    }
     bubble = null
     mark(false)
   }
@@ -286,6 +308,7 @@ class SelectionService : AccessibilityService() {
 
   override fun onDestroy() {
     instance = null
+    try { unregisterReceiver(screenReceiver) } catch (e: IllegalArgumentException) { }
     hideButton()
     removeBubble()
     super.onDestroy()
@@ -302,6 +325,7 @@ class BubbleActivity : Activity() {
     SelectionService.setWanted(this, on)
     val service = SelectionService.instance
     if (on) service?.showBubble() else service?.removeBubble()
+    Log.d("BTSel", "bubble on=" + on + " service=" + (service != null))
     if (service == null) java.io.File(filesDir, "bt_bubble_on").delete() // clear a stale marker
     var msg = if (on) "Đã bật bong bóng" else "Đã tắt bong bóng"
     if (on && service == null) {

@@ -7,7 +7,7 @@
 4. Mỗi dòng Sổ việc: việc | vì sao | file/vị trí | ưu tiên.
 5. Kiến trúc/quyết định thiết kế -> CONTEXT.md, không ghi ở đây.
 
-## 1. SỔ VIỆC (NGUỒN SỰ THẬT DUY NHẤT) — cập nhật lần cuối: Phiên 17
+## 1. SỔ VIỆC (NGUỒN SỰ THẬT DUY NHẤT) — cập nhật lần cuối: Phiên 19
 
 ### A. Nợ KIỂM CHỨNG (làm trước khi thêm tính năng)
 
@@ -16,6 +16,9 @@
 - [A7] Rủi ro cần xem khi chạy: Brave Shields có thể ẩn `speechSynthesis.getVoices()`; MyMemory/dictionaryapi.dev truy cập được từ worker; phát mp3 qua offscreen. | chưa biết có xảy ra không | `content/tts`, `background/audio`, offscreen | THẤP
 
 **Mobile (Expo)**
+- [A23] Ẩn bong bóng khi tắt màn hình/khoá máy (phiên 19): `SelectionService` đăng ký receiver `ACTION_SCREEN_OFF` (gỡ bong bóng, KHÔNG đổi cờ `wanted`) và `ACTION_USER_PRESENT` (hiện lại nếu `wanted`); `onServiceConnected` không hiện khi đang khoá. Lệnh: như A22 (prebuild --clean + build lại). Thử: bật bong bóng -> tắt màn hình -> bật lại: màn hình khoá không còn bong bóng; mở khoá xong bong bóng hiện lại; bong bóng đang TẮT trong app thì không tự hiện sau khi mở khoá. | chưa chạy | `plugins/withSelectionService.js` | TRUNG BÌNH
+- [A22] Tắt bong bóng rồi bật lại phải tắt/bật Trợ năng (phiên 19): `showBubble` không còn thoát sớm khi tham chiếu `bubble` đã cũ (kiểm `isAttachedToWindow`), `removeBubble` bắt lỗi `removeView`, `BubbleActivity` ghi log `BTSel bubble on=.. service=..`. Lệnh: `cd mobile; npx expo prebuild --platform android --clean` rồi build lại, mở `adb logcat -s BTSel`. Thử: tắt bong bóng -> bật lại bằng Toggle trong app, KHÔNG đụng Trợ năng. Nếu log hiện `service=false` thì service bị hệ thống (MIUI) giết/ngắt kết nối: lỗi nằm ở ngoài code này (cần đặt app 'Không hạn chế' pin + Tự khởi động), báo lại log. | chưa chạy | `plugins/withSelectionService.js` | TRUNG BÌNH
+- [A21] Popup mở lên hiện khung trắng có lưới + elip xám (phiên 18): `withProcessText.js` thêm `windowDisablePreview=true` (bỏ cửa sổ xem trước của MIUI), và với Android 12+ (`values-v31`) splash dùng logo tự vẽ `drawable/bt_splash_logo.xml` (2 bong bóng thoại trắng trên nền #4f46e5). Lệnh: `cd mobile; node --check plugins/withProcessText.js; npx expo prebuild --platform android --clean` rồi build lại (`npx expo run:android` hoặc EAS). Thử: bôi đen chữ ở Chrome -> Dịch: không còn khung trắng lưới; nếu vẫn còn thì đó là cửa sổ do MIUI vẽ, báo lại model + bản MIUI. Rủi ro: splash tím có thể nháy ngắn trước popup (Android 12+); nếu khó chịu đổi `windowDisablePreview` v31 thành true. | chưa chạy | `plugins/withProcessText.js` | TRUNG BÌNH
 - [A20] Nhập danh sách key Gemini trên mobile (phiên 17): `addKey` trong `SettingsTab` tách danh sách, bỏ trùng, từ chối nếu vượt 10; ô nhập đổi sang đa dòng và KHÔNG còn che ký tự (RN không hỗ trợ `secureTextEntry` cho ô đa dòng đáng tin cậy; key hiện đến khi bấm Thêm). Lệnh: `cd mobile; npx expo export --platform android` (báo lỗi cú pháp/bundle) hoặc `npx expo start`. Thử: dán 3 key mỗi dòng -> Thêm key -> 3 dòng `Key n · …xxxx`; dán lại -> "đã có sẵn"; quá 10 -> báo lỗi, không lưu. | chưa chạy | `mobile/App.js` | TRUNG BÌNH
 - [A17] Phát âm (phiên 14). Lệnh: `cd mobile; npx expo install expo-speech expo-audio; npx eas-cli build -p android --profile preview`. Thử ở tab Dịch và popup nổi: `hello` -> đọc bản gốc/bản dịch, bấm lại để dừng, có IPA + nút Bản ghi; đóng popup đang đọc thì tiếng tắt; tắt mạng -> không crash; app không xin quyền micro. | chưa cài dependency/build/chạy | `Pronounce.js`, `src/dictionary.js`, `App.js`, `Popup.js`, `app.json` | CAO
 
@@ -68,6 +71,9 @@
 - Phiên 17 (2026-12-15): options: ô thêm key Gemini thành textarea nhận danh sách, `saveGemini()` tách + bỏ trùng + kiểm giới hạn 10 trước khi lưu (xem A19).
 
 - Phiên 17 (cùng ngày): mobile `App.js` `addKey` nhận danh sách key như extension (xem A20).
+
+- Phiên 18 (2026-12-15): `withProcessText.js` sinh thêm `values-v31/bt_popup_styles.xml` + `drawable/bt_splash_logo.xml` (logo vẽ tay dạng vector), thêm `windowDisablePreview` (xem A21).
+- Phiên 19 (2026-12-15): `withSelectionService.js`: `showBubble` bỏ tham chiếu cũ, `removeBubble` bắt `IllegalArgumentException`, thêm log chẩn đoán trong `BubbleActivity` (xem A22).
 
 ## 3. ĐÃ ĐÓNG (việc xong, kèm số phiên)
 
