@@ -42,5 +42,30 @@
 
 ---
 
-## Entries
-failover / retry với lỗi tạm thời so với lỗi vĩnh viễn (từ khóa: “transient vs permanent errors”, “retry with backoff”) và AbortController timeout của fetch.
+## Entries (theo chủ đề; chỉ từ khóa, không giải thích)
+
+### (2) Build & CI
+- Characterization / regression test khi refactor (từ khóa: “characterization test”, “golden master”, “mock dependency”, “node --check”, “smoke test trong CI”, “refactor an toàn”)
+  - Câu hỏi: Nếu đưa kiểm tra này vào pipeline CI, nó nên chặn merge ở bước nào và vì sao?
+  - Câu hỏi: Mock provider khác gì so với chạy thật trên server, và rủi ro nào mock không phát hiện?
+
+### (6) Logging, monitoring & debug
+- failover / retry với lỗi tạm thời so với lỗi vĩnh viễn (từ khóa: “transient vs permanent errors”, “retry with backoff”, “AbortController timeout của fetch”, “giới hạn đồng thời / concurrency limit”)
+
+### (2) Build & CI (bổ sung)
+- Debug build vs release build, nhúng JS bundle (từ khóa: “Metro bundler”, “debug vs release APK”, “JS bundle embedded”, “cold start intent”, “Android launchMode singleTask”)
+  - Câu hỏi: Vì sao bản debug cần máy tính chạy Metro còn bản release thì không, và điều đó ảnh hưởng gì khi phát hành?
+  - Câu hỏi: Khóa ký (keystore) của bản release khác gì debug keystore, và mất khóa thì hậu quả vận hành ra sao?
+
+### Bảo mật vận hành
+- Thành phần mở ra cho app khác gọi (từ khóa: “android:exported”, “intent-filter”, “untrusted input”, “attack surface”, “adb shell am start”)
+  - Câu hỏi: App khác cố tình gọi liên tục activity này thì tốn tài nguyên gì (quota, lịch sử), và bạn phát hiện bằng cách nào?
+  - Câu hỏi: Trước mỗi lần phát hành, bạn kiểm manifest sau khi merge thế nào để biết thành phần nào đang exported?
+
+- Quyền đặc quyền cao trên thiết bị (từ khóa: “AccessibilityService”, “least privilege”, “restricted settings Android 13”, “background activity launch”, “PII trong logcat”)
+  - Câu hỏi: Khi người dùng báo "nút không hiện" trên một dòng máy, bạn cần thu thập log/trạng thái gì mà không lấy nội dung riêng tư của họ?
+  - Câu hỏi: Phát hành lên store với quyền này cần khai báo gì, và rủi ro bị từ chối ảnh hưởng kế hoạch release ra sao?
+
+- Quyền do dependency tự thêm vào app (từ khóa: “manifest merger”, “Expo config plugin”, “RECORD_AUDIO”, “expo prebuild”, “aapt dump permissions”)
+  - Câu hỏi: Làm sao phát hiện trong CI rằng một lần nâng thư viện đã thêm quyền mới vào APK?
+  - Câu hỏi: Đổi dependency native thì vì sao phải build lại binary thay vì chỉ cập nhật JS?

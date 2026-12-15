@@ -8,111 +8,150 @@ import { getProvider } from './providers/index.js';
 import { ProviderError } from './providers/http.js';
 
 const BT = globalThis.BT;
-const cache = new Map(); // small in-memory memo (avoids duplicate API calls); lost when the worker sleeps
-const CACHE_MAX = 60;
 
-function memoGet(k) {
-  if (!cache.has(k)) return null;
-  const v = cache.get(k);
-  cache.delete(k); cache.set(k, v);
-  return v;
+const MAX_PARALLEL_CHUNKS = 3;
+const CACHE_MAX_ENTRIES = 60;
+// Small in-memory LRU (avoids duplicate API calls); lost when the service worker sleeps.
+const translationCache = new Map();
+
+function cacheGet(cacheKey) {
+  if (!translationCache.has(cacheKey)) return null;
+  const value = translationCache.get(cacheKey);
+  translationCache.delete(cacheKey); // re-insert = mark as most recently used
+  translationCache.set(cacheKey, value);
+  return value;
 }
-function memoSet(k, v) {
-  cache.set(k, v);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+
+function cacheSet(cacheKey, value) {
+  translationCache.set(cacheKey, value);
+  if (translationCache.size > CACHE_MAX_ENTRIES) translationCache.delete(translationCache.keys().next().value);
+}
+
+/** Collapse whitespace and cap the length. @returns {{text: string, truncated: boolean}} */
+function normalizeInputText(rawText) {
+  let text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!text) throw new ProviderError('UNSUPPORTED', 'There is no text to translate.');
+  const truncated = text.length > BT.MAX_SELECTION_CHARS;
+  if (truncated) text = text.slice(0, BT.MAX_SELECTION_CHARS);
+  return { text, truncated };
+}
+
+/** Locked keys must not block the keyless default provider. */
+async function loadSecretsForProvider(provider) {
+  try {
+    return await BT.storage.getSecrets();
+  } catch (e) {
+    if (e && e.code === 'LOCKED' && provider.id === 'mymemory') return { ...BT.DEFAULT_SECRETS };
+    throw e;
+  }
+}
+
+/**
+ * Translate every chunk, up to MAX_PARALLEL_CHUNKS at once (chunks are independent).
+ * With source 'auto' and several chunks, the first reply fixes the source language for the rest.
+ * @returns {Promise<{translation: string, providerDetected: string|null, alternatives: Array}>}
+ */
+async function translateChunks({ provider, chunks, source, target, config, secrets }) {
+  const chunkResults = new Array(chunks.length);
+  let providerDetected = null;
+  let chunkSource = source;
+
+  const translateChunk = async (index) => {
+    chunkResults[index] = await provider.translate({ text: chunks[index], source: chunkSource, target, config, secrets });
+  };
+
+  let firstPendingIndex = 0;
+  if (chunkSource === 'auto' && chunks.length > 1) {
+    await translateChunk(0);
+    firstPendingIndex = 1;
+    if (chunkResults[0].detectedSource) {
+      providerDetected = BT.normalizeLang(chunkResults[0].detectedSource);
+      chunkSource = providerDetected;
+    }
+  }
+
+  // Each runner pulls the next unclaimed index (safe: JS is single-threaded between awaits).
+  let nextIndex = firstPendingIndex;
+  const runNextChunks = async () => { while (nextIndex < chunks.length) await translateChunk(nextIndex++); };
+  const runnerCount = Math.min(MAX_PARALLEL_CHUNKS, chunks.length - firstPendingIndex);
+  await Promise.all(Array.from({ length: runnerCount }, runNextChunks));
+
+  for (const chunkResult of chunkResults) {
+    if (!providerDetected && chunkResult.detectedSource) providerDetected = BT.normalizeLang(chunkResult.detectedSource);
+  }
+  const joiner = BT.isCJK(target) ? '' : ' ';
+  return {
+    translation: chunkResults.map((r) => r.text).join(joiner).trim(),
+    providerDetected,
+    alternatives: chunks.length === 1 ? chunkResults[0].alternatives || [] : []
+  };
 }
 
 export async function translate({ text, source, target, save = false, providerId }) {
-  let clean = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!clean) throw new ProviderError('UNSUPPORTED', 'There is no text to translate.');
-  let truncated = false;
-  if (clean.length > BT.MAX_SELECTION_CHARS) { clean = clean.slice(0, BT.MAX_SELECTION_CHARS); truncated = true; }
+  const { text: cleanText, truncated } = normalizeInputText(text);
 
   const settings = await BT.storage.getSettings();
   const provider = getProvider(providerId || settings.provider);
-  let secrets;
-  try {
-    secrets = await BT.storage.getSecrets();
-  } catch (e) {
-    // Locked keys must not block the keyless default provider.
-    if (e && e.code === 'LOCKED' && provider.id === 'mymemory') secrets = { ...BT.DEFAULT_SECRETS };
-    else throw e;
-  }
+  const secrets = await loadSecretsForProvider(provider);
   const config = (settings.providerConfig && settings.providerConfig[provider.id]) || {};
-  target = target || settings.targetLang;
-  source = source || (settings.autoDetect ? 'auto' : settings.sourceLang || 'auto');
+  const targetLang = target || settings.targetLang;
+  const requestedSource = source || (settings.autoDetect ? 'auto' : settings.sourceLang || 'auto');
 
   if (!provider.isConfigured(config, secrets)) {
     throw new ProviderError('NOT_CONFIGURED', `${provider.name} is not configured. Open Settings → Translation provider.`);
   }
 
-  // Language detection
-  let effectiveSource = source;
-  let detected = null;
-  if (source === 'auto') {
+  // Language detection: only needed when the provider cannot auto-detect itself.
+  let effectiveSource = requestedSource;
+  let detectedSource = null;
+  if (requestedSource === 'auto') {
     if (!provider.capabilities.autoDetect) {
-      detected = await detectLanguage(clean);
-      effectiveSource = detected;
+      detectedSource = await detectLanguage(cleanText);
+      effectiveSource = detectedSource;
     }
   } else {
-    detected = source;
+    detectedSource = requestedSource;
   }
 
-  const base = { target, provider: { id: provider.id, name: provider.name }, truncated };
-  if (effectiveSource !== 'auto' && effectiveSource === target) {
-    return { ...base, translation: clean, source: effectiveSource, detectedSource: detected || effectiveSource, alternatives: [], sameLanguage: true };
-  }
-
-  const key = [provider.id, effectiveSource, target, clean].join('\u0001');
-  let out = memoGet(key);
-  if (!out) {
-    const maxBytes = provider.capabilities.maxBytes;
-    const chunks = chunkText(clean, maxBytes);
-    // Chunks are independent, so run up to 3 at once (was one after another: N chunks = N round trips).
-    const rs = new Array(chunks.length);
-    let providerDetected = null;
-    let srcForChunks = effectiveSource;
-    const call = async (i) => { rs[i] = await provider.translate({ text: chunks[i], source: srcForChunks, target, config, secrets }); };
-    let start = 0;
-    if (srcForChunks === 'auto' && chunks.length > 1) { // the first reply fixes the source language for the rest
-      await call(0);
-      start = 1;
-      if (rs[0].detectedSource) { providerDetected = BT.normalizeLang(rs[0].detectedSource); srcForChunks = providerDetected; }
-    }
-    let next = start;
-    const worker = async () => { while (next < chunks.length) await call(next++); };
-    await Promise.all(Array.from({ length: Math.min(3, chunks.length - start) }, worker));
-    for (const r of rs) if (!providerDetected && r.detectedSource) providerDetected = BT.normalizeLang(r.detectedSource);
-    const parts = rs.map((r) => r.text);
-    const alternatives = chunks.length === 1 ? rs[0].alternatives || [] : [];
-    const joiner = BT.isCJK(target) ? '' : ' ';
-    out = {
-      translation: parts.join(joiner).trim(),
-      providerDetected,
-      alternatives
+  const commonFields = { target: targetLang, provider: { id: provider.id, name: provider.name }, truncated };
+  if (effectiveSource !== 'auto' && effectiveSource === targetLang) {
+    return {
+      ...commonFields,
+      translation: cleanText,
+      source: effectiveSource,
+      detectedSource: detectedSource || effectiveSource,
+      alternatives: [],
+      sameLanguage: true
     };
-    memoSet(key, out);
+  }
+
+  const cacheKey = [provider.id, effectiveSource, targetLang, cleanText].join('\u0001');
+  let translated = cacheGet(cacheKey);
+  if (!translated) {
+    const chunks = chunkText(cleanText, provider.capabilities.maxBytes);
+    translated = await translateChunks({ provider, chunks, source: effectiveSource, target: targetLang, config, secrets });
+    cacheSet(cacheKey, translated);
   }
 
   let finalSource = effectiveSource;
   if (finalSource === 'auto') {
-    finalSource = out.providerDetected || (await detectLanguage(clean));
-    detected = finalSource;
+    finalSource = translated.providerDetected || (await detectLanguage(cleanText));
+    detectedSource = finalSource;
   }
 
   const result = {
-    ...base,
-    translation: out.translation,
+    ...commonFields,
+    translation: translated.translation,
     source: finalSource,
-    detectedSource: detected || finalSource,
-    alternatives: out.alternatives,
+    detectedSource: detectedSource || finalSource,
+    alternatives: translated.alternatives,
     sameLanguage: false
   };
 
   if (save && settings.history.enabled) {
     try {
       await BT.storage.addHistory(
-        { text: clean, translation: result.translation, source: result.source, target },
+        { text: cleanText, translation: result.translation, source: result.source, target: targetLang },
         settings.history.limit
       );
     } catch (e) { /* history failure must never break translation */ }

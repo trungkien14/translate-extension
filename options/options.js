@@ -104,16 +104,21 @@
   async function saveGemini() {
     const model = $('gmModel').value.trim() || 'gemini-3.5-flash';
     if (!/^[A-Za-z0-9._-]+$/.test(model)) { toast('That model name looks invalid.'); return; }
-    const k = $('gmKey').value.trim();
-    if (k) {
+    // The box accepts one key or a list: split on whitespace, commas and semicolons, drop repeats within the paste.
+    const pasted = [...new Set($('gmKey').value.split(/[\s,;]+/).filter(Boolean))];
+    let added = 0;
+    if (pasted.length) {
       const cur = (await BT.storage.getSecrets()).geminiKeys;
-      if (cur.includes(k)) toast('That key is already saved.');
-      else if (cur.length >= BT.MAX_GEMINI_KEYS) { toast(`You can save up to ${BT.MAX_GEMINI_KEYS} keys. Remove one first.`); return; }
-      else await BT.storage.saveSecrets({ geminiKeys: cur.concat([k]) });
+      const fresh = pasted.filter((k) => !cur.includes(k));
+      if (cur.length + fresh.length > BT.MAX_GEMINI_KEYS) {
+        toast(`Limit is ${BT.MAX_GEMINI_KEYS} keys (${cur.length} saved, ${fresh.length} new). Remove some and try again.`);
+        return;
+      }
+      if (fresh.length) { await BT.storage.saveSecrets({ geminiKeys: cur.concat(fresh) }); added = fresh.length; }
     }
     await save({ providerConfig: { gemini: { model } } }, true);
     await loadSecretsIntoForm();
-    toast('Gemini settings saved');
+    toast(pasted.length && !added ? 'Those keys are already saved.' : added ? `Saved ${added} new key${added > 1 ? 's' : ''}` : 'Gemini settings saved');
   }
 
   async function testProvider() {

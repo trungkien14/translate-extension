@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-11-20 — Refactor background/translate.js (naming + structure; checked with node --check + mock test, not run in Brave)
+- `background/translate.js`: split the long `translate()` into `normalizeInputText`, `loadSecretsForProvider`, `translateChunks`, `cacheGet/cacheSet`; renamed cryptic names (`rs`->`chunkResults`, `call`->`translateChunk`, `worker`->`runNextChunks`, `out`->`translated`, `base`->`commonFields`, `clean`->`cleanText`, `cache`->`translationCache`, `CACHE_MAX`->`CACHE_MAX_ENTRIES`, magic `3`->`MAX_PARALLEL_CHUNKS`). Export name and result fields unchanged: no other file touched.
+
 ## 2026-11-10 — Providers reduced to MyMemory + Gemini (checked by the assistant with syntax + mock tests; not yet run in Brave)
 - Removed Google Cloud Translation, Microsoft Translator and LibreTranslate from the app: `background/providers/index.js` (registry), `options/options.html` + `options.js` (options, boxes, save handlers),
   `shared/constants.js` (settings comment, `providerConfig.libretranslate`, secrets `libretranslateKey/googleKey/microsoftKey/microsoftRegion`), `manifest.json` (hosts for translation.googleapis.com and api.cognitive.microsofttranslator.com, and `optional_host_permissions`).

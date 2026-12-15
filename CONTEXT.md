@@ -98,6 +98,10 @@ worker detects language -> provider translates (chunked, up to 3 in parallel) ->
 - Modal adapts by kind: word (dictionary), phrase, sentence ("Show more" clamp).
 - Permissions: `storage`, `offscreen` only; fixed host permissions for MyMemory, dictionaryapi.dev, Gemini. No `tabs`, `activeTab`, `<all_urls>`.
 
+**Mobile (added 2026-12-11)**
+- Mobile app = separate Expo (React Native) project in `mobile/`, created from `mobile_src/` (App.js, translate.js). The Brave extension stays as is; mobile does NOT reuse `shared/*.js` (they depend on `globalThis.BT` and `chrome.*`): logic is ported into plain ES modules instead.
+- Expo Go cannot add items to other apps' text-selection menu; that needs a dev build (Android PROCESS_TEXT). Phase 1 translates selection inside the app only.
+
 ## 7. Known limitations
 - Not supported: brave://, chrome://, Web Store, extension pages, built-in PDF viewer, file://.
 - Top frame only (`all_frames: false`); closed shadow roots and cross-origin iframes are not seen.
@@ -112,3 +116,13 @@ Here are CONTEXT.md and PROGRESS.md of the project (pasted below). Today I want 
 Before writing code, summarise how you understand the project and propose the steps. Then guide me step by step,
 explain the reasons, and at the end ask me 2-3 questions to check that I understood.
 ```
+
+
+## 9. Mobile app (added session 6)
+- LOCKED: `mobile/` = Expo (React Native, plain JS) app reusing the extension's translation core ported 1:1 to ES modules (`mobile/src/`). The extension in the root is unchanged; the "no build step" rule applies to the extension only.
+- Pronunciation on mobile: `expo-speech` (synthesized) + `expo-audio` (dictionary recordings, played directly, no offscreen), shared UI in `mobile/Pronounce.js`. Same honesty labels as the extension. `expo-audio` plugin keeps microphone and background playback OFF.
+- Storage on mobile: settings/history/words in AsyncStorage (same shapes as the extension); API keys in expo-secure-store (OS keystore) instead of passphrase encryption.
+- Popup over other apps (B11): PROCESS_TEXT/SEND go to a translucent `PopupActivity` (React root `btpopup`, `mobile/Popup.js`), not `MainActivity`. No extra permission. Any later trigger (e.g. accessibility button) should launch this same activity.
+- System-wide "select text -> Translate" needs native code (Android ACTION_PROCESS_TEXT, iOS Share Extension) = custom dev build, not Expo Go.
+- Tap-to-translate (session 11): reads text from the accessibility node tree under the finger. No screen capture / OCR, so text inside images is not supported.
+- (same day) Character positions from the accessibility API are NOT used (wrong on Xiaomi Notes). Tap picks the text block; the word/sentence is picked inside Popup.js.

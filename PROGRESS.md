@@ -1,67 +1,80 @@
 # PROGRESS — Brave Translate
 
-**Last updated:** 2026-11-20 (session 4)
-Legend: `[x]` code written (verified only where stated) · `[ ]` not done · `[!]` blocked
+## QUY ƯỚC GHI (đọc trước, áp dụng mọi phiên)
+1. **Việc còn dở / chưa kiểm chứng / bước tiếp theo CHỈ ghi ở MỤC 1 (Sổ việc). Không ghi ở nơi nào khác.** Nhật ký (mục 2) chỉ ghi ĐÃ LÀM, tuyệt đối không có "CÒN DỞ"/"bước tiếp theo" (đã làm trước đây gây lỗi thời).
+2. Cuối phiên: (a) thêm 1-3 dòng vào Nhật ký; (b) việc mới phát sinh thêm vào Sổ việc; (c) việc xong thì chuyển sang mục 3 "Đã đóng" kèm số phiên, KHÔNG xóa lặng; (d) cập nhật dòng "Cập nhật lần cuối".
+3. Phân biệt rõ CHƯA KIỂM CHỨNG (code đã viết, chưa chạy) với CHƯA LÀM.
+4. Mỗi dòng Sổ việc: việc | vì sao | file/vị trí | ưu tiên.
+5. Kiến trúc/quyết định thiết kế -> CONTEXT.md, không ghi ở đây.
 
-## Current state
-The extension has been loaded in Brave. The user hand-checked: API key encryption + "Remember on this device", parallel
-chunking, Gemini minimal thinking. The reduction to MyMemory + Gemini only, and the Gemini multi-key feature, were checked
-with syntax and Node mock tests only (not in Brave). The full docs/TESTING.md scenario list (section 3 below) is NOT recorded as run.
-Nothing is partially written. No known bugs (none could be found without running it).
+## 1. SỔ VIỆC (NGUỒN SỰ THẬT DUY NHẤT) — cập nhật lần cuối: Phiên 17
 
-## 1. Done (code written)
-- Foundation: manifest, shared/ (constants, languages, storage, tokens.css), docs/DESIGN_SYSTEM.md
-- Background: service-worker, translate, detect, chunk, dictionary, audio + offscreen, providers (MyMemory, Gemini)
-- Content: selection, styles, tts (browser-tts + dictionary-audio), ui, main
-- Pages: popup (quick translate + history), options (general, languages, provider + keys + test, voices, shortcut, history, saved words, security)
-- Saved words feature (auto-save, list, remove, clear, CSV export)
-- API key security (passphrase encryption, write-only fields, LOCKED handling) — checked by hand by the user
-- Remember on this device, parallel chunking, Gemini minimal thinking — checked by hand by the user
-- Providers reduced to MyMemory + Gemini; old provider files are already deleted from disk
-- Gemini multi-key (up to 10, round-robin, failover, legacy migration) — mock tests pass
-- 2026-11-20 FIX "The service took too long to respond" with several keys: gemini.js now fails over to the next key on TIMEOUT and retryable 5xx too (before: only QUOTA/AUTH), per-key timeout 20 s -> 10 s, max 3 slow attempts per request. Node mock test passes; NOT yet confirmed in Brave.
+### A. Nợ KIỂM CHỨNG (làm trước khi thêm tính năng)
 
-## 2. Still to verify in Brave (code exists, not run)
-- [ ] Settings lists only MyMemory and Gemini; no console errors on the options page; Test connection works for both; an old stored provider falls back to MyMemory
-- [ ] Saved words: look up an English word -> appears in Settings -> Saved words with IPA; repeat lookup does not duplicate; toggle off stops saving; Remove / Clear all / Export CSV work
-- [ ] docs/SECURITY.md checklist (encrypt, restart, unlock, wrong passphrase, remove encryption, wipe); Gemini Save button after the write-only change
-- [ ] Gemini multi-key: add 2+ keys, list shows "Key N · …xxxx", Remove works, an invalid first key falls through to a valid one, encrypted/locked state still manages keys
-- [ ] Risks: Brave Shields may hide `speechSynthesis.getVoices()`; MyMemory/dictionaryapi.dev reachable from the worker; offscreen mp3 playback
+**Extension (chạy trong Brave)**
+- [A19] Nhập danh sách key Gemini (phiên 17): ô `gmKey` đổi sang textarea, Save tách theo khoảng trắng/xuống dòng/`,`/`;`, bỏ trùng, từ chối nếu vượt 10. Lệnh: `node --check options/options.js` rồi reload extension trong Brave. Thử: dán 3 key mỗi dòng -> Save -> danh sách hiện 3 dòng `Key n · …4 ký tự cuối`; dán lại cùng danh sách -> "already saved"; dán quá 10 -> báo lỗi, không lưu gì; khi khoá passphrase -> báo lỗi LOCKED, không crash; ô nhập chữ hiện dạng chấm tròn (`-webkit-text-security`). | chưa chạy trong Brave | `options/options.js` (saveGemini), `options.html`, `options.css` | TRUNG BÌNH
+- [A7] Rủi ro cần xem khi chạy: Brave Shields có thể ẩn `speechSynthesis.getVoices()`; MyMemory/dictionaryapi.dev truy cập được từ worker; phát mp3 qua offscreen. | chưa biết có xảy ra không | `content/tts`, `background/audio`, offscreen | THẤP
 
-## 3. docs/TESTING.md scenarios (tick ONLY after running in Brave)
-- [ ] 0 Load unpacked with no errors · [ ] 1 English word · [ ] 2 phrase · [ ] 3 sentence
-- [ ] 4 Vietnamese · [ ] 5 Japanese · [ ] 6 Chinese · [ ] 7 Korean
-- [ ] 8 Long paragraph (chunking, truncation notice)
-- [ ] 9 Selection near right edge · [ ] 10 near bottom edge
-- [ ] 11 Repeated selection (no duplicate trigger/modal) · [ ] 12 New selection while modal open
-- [ ] 13 Escape closes · [ ] 14 Click outside closes · [ ] 15 Copy original / translation
-- [ ] 16 Original pronunciation · [ ] 17 Translated pronunciation
-- [ ] 18 Offline error + Retry · [ ] 19 Invalid/missing Gemini key
-- [ ] 20 Restart Brave: settings + history persist
-- [ ] 21 Popup: translate box + history · [ ] 22 Options: every control persists, Test connection
-- [ ] 23 Shortcut Alt+Shift+T · [ ] 24 SPA page and a strict-CSP page
+**Mobile (Expo)**
+- [A20] Nhập danh sách key Gemini trên mobile (phiên 17): `addKey` trong `SettingsTab` tách danh sách, bỏ trùng, từ chối nếu vượt 10; ô nhập đổi sang đa dòng và KHÔNG còn che ký tự (RN không hỗ trợ `secureTextEntry` cho ô đa dòng đáng tin cậy; key hiện đến khi bấm Thêm). Lệnh: `cd mobile; npx expo export --platform android` (báo lỗi cú pháp/bundle) hoặc `npx expo start`. Thử: dán 3 key mỗi dòng -> Thêm key -> 3 dòng `Key n · …xxxx`; dán lại -> "đã có sẵn"; quá 10 -> báo lỗi, không lưu. | chưa chạy | `mobile/App.js` | TRUNG BÌNH
+- [A17] Phát âm (phiên 14). Lệnh: `cd mobile; npx expo install expo-speech expo-audio; npx eas-cli build -p android --profile preview`. Thử ở tab Dịch và popup nổi: `hello` -> đọc bản gốc/bản dịch, bấm lại để dừng, có IPA + nút Bản ghi; đóng popup đang đọc thì tiếng tắt; tắt mạng -> không crash; app không xin quyền micro. | chưa cài dependency/build/chạy | `Pronounce.js`, `src/dictionary.js`, `App.js`, `Popup.js`, `app.json` | CAO
 
-## 4. Not implemented / ideas
-- [ ] Extension icons (PNG 16/48/128) + `icons` and `action.default_icon` in manifest (user supplies the PNGs)
-- [ ] Context-aware translation (send the surrounding sentence) to improve phrase quality
-- [ ] Alternative pronunciation provider beyond browser TTS (registry is ready)
-- [ ] file:// pages and iframe support (`all_frames`)
-- [ ] Optional: Anki export, search box in saved words, Notion/Sheets sync (needs OAuth/API research first)
+### B. Tính năng/cải tiến CHƯA LÀM (chỉ làm khi bạn yêu cầu, từng cái một)
+- [B3] Dịch theo ngữ cảnh (gửi câu xung quanh) để cải thiện chất lượng dịch cụm từ. | cụm từ dịch chưa tốt | `background/translate` | THẤP
+- [B4] Nhà cung cấp phát âm khác ngoài browser TTS (registry đã sẵn sàng). | giọng trình duyệt hạn chế | `content/tts` | THẤP
+- [B5] Hỗ trợ trang `file://` và iframe (`all_frames`). | hiện chưa chạy ở các trang này | `manifest`, `content/` | THẤP
+- [B6] Tùy chọn: xuất Anki, ô tìm kiếm trong từ đã lưu, đồng bộ Notion/Sheets (cần nghiên cứu OAuth/API trước). | tiện ích thêm | `options/` | THẤP
+- [B7] Mobile: phần còn lại của từ điển (định nghĩa, ví dụ, đồng nghĩa, lưu IPA vào từ đã lưu). Phát âm + IPA đã viết, xem A17. | bản mobile chưa có | `mobile/` | TRUNG BÌNH
+- [B9] Mobile: icon/tên hiển thị trong menu chọn khi bôi đen. | menu hiện chưa chỉnh | `plugins/withProcessText.js`, `app.json` | THẤP
+- [B10] Mobile: xoá thư mục `mobile-src` sau khi đã chép sang `mobile/src` (người dùng xoá tay, công cụ của Claude không xoá được file). Phụ thuộc A9. | tránh hai bản code | `mobile-src/` | THẤP
+- [B11] Mobile: popup nổi cho MỌI app (phần menu bôi đen/Chia sẻ đã viết, xem A12). Nút nổi từ Accessibility đã viết (xem A11). Còn: xử lý app không phát sự kiện chọn chữ (nếu gặp khi chạy A11). | app không có menu bôi đen | `plugins/withSelectionService.js` | TRUNG BÌNH
+- [B12] Mobile: dọn code đọc `bravetranslate://process` trong `App.js` (không còn ai gọi). Sau khi A12 đạt. | code thừa | `mobile/App.js` | THẤP
 
-## 5. Bugs found
-- 2026-11-20 timeout error shown after a few translations despite 6 keys (screenshot). Cause (inferred from code): failover ignored TIMEOUT/5xx. Fixed in gemini.js, to confirm in Brave. If it still happens: check in AI Studio whether model `gemini-3.5-flash` is overloaded/slow and try a lighter Flash model name in Settings; also consider logging which key/status times out.
+### C. Quyết định hành vi đang mở (chốt khi xem trận)
+- [C1] Mobile: detect ngôn ngữ chỉ theo chữ viết, nên chữ Latin ngoài tiếng Anh phải chọn "Từ:" thủ công. Có cần nhận diện tốt hơn không? | khác với extension | `mobile-src/src/detect.js` | THẤP
+- [C2] Mobile: mã hoá bằng passphrase tính sau (hiện key lưu bằng `expo-secure-store`, không có passphrase/LOCKED). Có cần thêm không? | khác với extension | `mobile/src` | THẤP
 
-## 6. Blockers
-- Claude's tools cannot launch Brave, so a human must load the extension and report errors. Claude's shell has no network access.
-- Claude's Filesystem tools cannot delete files: the user deletes files by hand.
+### D. KHÔNG LÀM (chủ ý, chỉ làm nếu đổi hợp đồng)
+- Cài `expo-dev-client` cho app mobile: launcher của nó chặn cold start (kịch bản thoát app rồi bôi đen ở app khác). Muốn test kịch bản đó, dùng bản debug (`npx expo run:android`) với Metro (`npm start`) đang chạy và điện thoại cắm USB/cùng mạng, hoặc bản RELEASE (JS nhúng sẵn, chạy độc lập không cần PC).
+- Các provider dịch ngoài MyMemory và Gemini (đã thu gọn, file cũ đã xoá khỏi đĩa).
 
-## 7. Exact next action
-1. User: reload the extension in `brave://extensions`, translate ~15 words in a row, report whether the timeout error still appears (and the model name set in Settings).
-2. Claude: fix each reported error with the smallest edit.
-3. Walk through docs/TESTING.md one group at a time; tick section 3 only for what was really run.
-4. Then add icons, re-test, finalize README.
-5. Commit to git after each working step.
+## 2. NHẬT KÝ PHIÊN (chỉ ghi ĐÃ LÀM; chi tiết cơ chế nằm trong CONTEXT.md)
 
-## 8. Before stopping a session
-Ask Claude: "Update CONTEXT.md and PROGRESS.md so I can switch to a new session." Add a line to CHANGELOG.md if code changed.
-Commit to git.
+- Trước phiên 5 (số phiên chưa ghi): Dựng nền (manifest, `shared/`: constants, languages, storage, `tokens.css`, `docs/DESIGN_SYSTEM.md`); background (service-worker, translate, detect, chunk, dictionary, audio + offscreen, providers MyMemory/Gemini); content (selection, styles, tts gồm browser-tts + dictionary-audio, ui, main); trang popup (dịch nhanh + lịch sử) và options (chung, ngôn ngữ, provider + key + test, giọng đọc, phím tắt, lịch sử, từ đã lưu, bảo mật).
+- Trước phiên 5 (số phiên chưa ghi): Tính năng từ đã lưu (tự lưu, danh sách, xoá, xoá hết, xuất CSV). Bảo mật API key (mã hoá passphrase, trường chỉ ghi, xử lý LOCKED), "Remember on this device", chunking song song, Gemini minimal thinking: các mục này người dùng ĐÃ KIỂM TAY trong Brave.
+- Trước phiên 5 (số phiên chưa ghi): Thu gọn provider còn MyMemory + Gemini, file provider cũ đã xoá khỏi đĩa. Gemini nhiều key (tối đa 10, round-robin, failover, di chuyển dữ liệu cũ): chỉ kiểm bằng cú pháp + Node mock test.
+- Phiên 5: Refactor đổi tên + tách file sang tên tiếng Anh (các file còn lại xem B1). Chưa kiểm chứng (xem A1).
+- Phiên 5 (2026-11-20): Sửa failover Gemini: chuyển key khi TIMEOUT và 5xx có thể thử lại, timeout mỗi key 10s, tối đa 3 lần chậm/yêu cầu (`gemini.js`). Node mock test đạt; chưa xác nhận trong Brave (xem A2).
+- Phiên 6: Bản mobile Expo giai đoạn 1: `mobile/App.js` 3 tab Dịch / Đã lưu / Cài đặt; `mobile-src/src/*` port logic chunk, http, detect, mymemory, gemini nhiều key, translate, storage (key lưu bằng `expo-secure-store`); scaffold `mobile/` bằng create-expo-app. Chưa chạy (xem A9). Bản nháp đầu của phiên này (`mobile_src/App.js` + `translate.js`, một ô văn bản) đã bị thay bằng bản trên.
+- Phiên 7: `mobile/App.js` đọc URL `bravetranslate://process?text=...` (cold start + app nền) để tự dịch và lưu chữ bôi đen từ app khác; rà tĩnh `withProcessText.js`, `App.js`, `translate.js`; chốt không cài `expo-dev-client` (xem D). Chưa chạy (xem A10).
+- Phiên 8: `withProcessText.js` thêm intent-filter + xử lý `ACTION_SEND` (Chia sẻ chữ -> cùng đường `bravetranslate://process`). Chrome đã xác nhận hiện menu PROCESS_TEXT. ACTION_SEND chưa chạy (xem A10).
+- Phiên 8: thêm `plugins/withSelectionService.js` (AccessibilityService bước 1: Toast chữ bôi đen) + đăng ký trong `app.json`. Chưa chạy (xem A11).
+- Phiên 9: `withProcessText.js` chuyển PROCESS_TEXT/SEND sang `PopupActivity` trong suốt (bỏ phần vá `MainActivity`), thêm `mobile/Popup.js`, đăng ký `btpopup` trong `index.js`.
+
+- Phiên 10: đăng ký `withSelectionService` trong `app.json`; thay Toast bằng nút nổi "Dịch" mở `PopupActivity`; log không còn ghi nội dung chữ bôi đen.
+
+- Phiên 11: `withSelectionService.js` thêm chế độ chạm để dịch (bong bóng + lớp phủ, tìm chữ qua cây Trợ năng, tách từ/câu bằng `BreakIterator`).
+
+- Phiên 12 (2026-12-15): thêm nút Bật/Tắt bong bóng trong app (`BubbleActivity` + `Linking.sendIntent`), trạng thái lưu trong SharedPreferences.
+
+- Phiên 13: `Popup.js` `sentencesOf` giữ ký tự xuống dòng (trước đó bị bỏ, 2 dòng dính thành một).
+
+- Phiên 14 (2026-12-15): viết phát âm cho mobile: `Pronounce.js` (giọng tổng hợp + bản ghi từ điển + IPA), `src/dictionary.js`, gắn vào `App.js` và `Popup.js`, cấu hình `expo-audio` trong `app.json`.
+
+- Phiên 15 (2026-12-15): thay 2 nút bật/tắt bong bóng bằng `Switch`; service ghi file `bt_bubble_on`, `App.js` đọc bằng `expo-file-system`.
+
+- Phiên 16 (2026-12-15): `App.js` bong bóng: bỏ `Switch` hệ thống (nền gạt vẫn nhuộm màu khi tắt), thay bằng `Toggle` tự vẽ (`Pressable` + `Animated`, nền xám/tím, núm trắng trượt), cập nhật trạng thái ngay khi bấm.
+
+- Phiên 17 (2026-12-15): options: ô thêm key Gemini thành textarea nhận danh sách, `saveGemini()` tách + bỏ trùng + kiểm giới hạn 10 trước khi lưu (xem A19).
+
+- Phiên 17 (cùng ngày): mobile `App.js` `addKey` nhận danh sách key như extension (xem A20).
+
+## 3. ĐÃ ĐÓNG (việc xong, kèm số phiên)
+
+- (chưa có)
+
+## Ghi chú kỹ thuật
+- Công cụ của Claude không mở được Brave nên phải có người tải extension và báo lỗi; shell của Claude không có mạng.
+- Công cụ Filesystem của Claude không xoá được file: người dùng xoá tay.
+- Cuối mỗi phiên, nhờ Claude: "Update CONTEXT.md and PROGRESS.md so I can switch to a new session." Thêm một dòng vào CHANGELOG.md nếu code có đổi. Commit git sau mỗi bước chạy được.
+- Dự án không có cơ sở dữ liệu nên không có script SQL.

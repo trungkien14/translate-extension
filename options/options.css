@@ -22,7 +22,8 @@ select, input[type="text"], input[type="email"], input[type="url"], input[type="
   height: 36px; padding: 0 var(--bt-s3); border: 1px solid var(--bt-border); border-radius: var(--bt-radius-sm);
   background: var(--bt-bg); color: var(--bt-text); font: inherit; min-width: 0; max-width: 100%;
 }
-select:focus-visible, input:focus-visible { outline: 2px solid var(--bt-accent); outline-offset: 1px; }
+textarea.secret-area { padding: var(--bt-s2) var(--bt-s3); border: 1px solid var(--bt-border); border-radius: var(--bt-radius-sm); background: var(--bt-bg); color: var(--bt-text); font: inherit; resize: vertical; min-width: 0; max-width: 100%; -webkit-text-security: disc; }
+select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--bt-accent); outline-offset: 1px; }
 
 .lang-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--bt-s3); align-items: end; margin-top: var(--bt-s3); }
 .lang-grid .field { margin-bottom: 0; }
